@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Modules\Tasks\WhatFits.Tasks.Application\WhatFits.Tasks.Application.csproj" />
     <ProjectReference Include="..\Modules\Tasks\WhatFits.Tasks.Infrastructure\WhatFits.Tasks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\WhatFits.Catalog.Application\WhatFits.Catalog.Application.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\WhatFits.Catalog.Infrastructure\WhatFits.Catalog.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

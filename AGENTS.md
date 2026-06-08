@@ -30,9 +30,11 @@ dotnet build
 
 ### Database schema
 
-No EF Core migrations. The schema is created automatically on startup via `db.Database.EnsureCreated()` in [Program.cs](backend/src/WhatFits.Api/Program.cs). The `tasks` schema is created if it doesn't exist; Hangfire provisions its own `hangfire` schema.
+No EF Core migrations. Each module owns an isolated PostgreSQL schema on the **same** Neon database (`tasks`, `catalog`; Hangfire provisions its own `hangfire` schema). Schemas/tables are created on startup by the `EnsureModuleSchema` helper in [Program.cs](backend/src/WhatFits.Api/Program.cs).
 
-After changing an entity, drop the affected tables (or the database) and let `EnsureCreated()` recreate them on the next run. `EnsureCreated()` does **not** apply incremental changes to an existing schema.
+`EnsureCreated()` is **not** usable per-context here: it checks for tables database-wide, so only the first context would ever create its tables. `EnsureModuleSchema` instead creates a context's tables only when its own schema is still empty (`information_schema.tables` check), then calls `CreateTables()`.
+
+After changing an entity, drop the affected tables (or the whole schema) and let startup recreate them. This approach does **not** apply incremental changes to an existing schema.
 
 ## Environment setup
 
@@ -53,7 +55,10 @@ PORT=5173
     "Audience": "https://whatfits-api",
     "ClientId": "VudQOhonXNUNVMMEBwwVCOpTta8bZ2bC"
   },
-  "ConnectionStrings": { "Tasks": "<NEON_CONNECTION_STRING>" },
+  "ConnectionStrings": {
+    "Tasks": "<NEON_CONNECTION_STRING>",
+    "Catalog": "<NEON_CONNECTION_STRING>"
+  },
   "Cors": { "AllowedOrigin": "http://localhost:5173" }
 }
 ```
@@ -73,13 +78,19 @@ src/WhatFits.Api/
   Program.cs                → DI wiring: AddXxxApplication() + AddXxxInfrastructure() + MapXxxEndpoints()
 ```
 
-**Adding a new module**: replicate the Tasks module pattern, add 3 lines in `Program.cs`.
+**Adding a new module**: replicate the Tasks module pattern, add 4 lines in `Program.cs` (AddXxxApplication + AddXxxInfrastructure + EnsureModuleSchema + MapXxxEndpoints).
+
+Modules:
+- **Tasks** — task management (reference/example module).
+- **Catalog** — ingredients, products (linked to an ingredient, priced per kg/L/piece), stores, recipes, receipts. Registering a receipt also generates a `PriceRecord` per line to track product prices per store over time.
 
 ### Key files
 - [TaskItem.cs](backend/src/Modules/Tasks/WhatFits.Tasks.Domain/Entities/TaskItem.cs) — aggregate root, all business rules here
 - [TaskService.cs](backend/src/Modules/Tasks/WhatFits.Tasks.Application/UseCases/TaskService.cs) — saves then dispatches domain events via MediatR
 - [TasksDbContext.cs](backend/src/Modules/Tasks/WhatFits.Tasks.Infrastructure/Persistence/TasksDbContext.cs) — schema `"tasks"`, Tags stored as comma-separated string
-- [Program.cs](backend/src/WhatFits.Api/Program.cs) — JWT Bearer (Auth0) + CORS + OpenAPI (Scalar) + `db.Database.EnsureCreated()` on startup
+- [CatalogDbContext.cs](backend/src/Modules/Catalog/WhatFits.Catalog.Infrastructure/Persistence/CatalogDbContext.cs) — schema `"catalog"`, `NutritionFacts` owned value object, owned collections for recipe/receipt lines
+- [ReceiptService.cs](backend/src/Modules/Catalog/WhatFits.Catalog.Application/UseCases/ReceiptService.cs) — registers a receipt then derives price observations
+- [Program.cs](backend/src/WhatFits.Api/Program.cs) — JWT Bearer (Auth0) + CORS + OpenAPI (Scalar) + per-module `EnsureModuleSchema` on startup
 - [TasksEndpoints.cs](backend/src/WhatFits.Api/Modules/Tasks/TasksEndpoints.cs) — Minimal API, all routes require `.RequireAuthorization()`
 
 ## Frontend conventions

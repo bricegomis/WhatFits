@@ -3,9 +3,15 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Scalar.AspNetCore;
+using WhatFits.Api.Modules.Catalog;
 using WhatFits.Api.Modules.Tasks;
 using WhatFits.Api.OpenApi;
+using WhatFits.Catalog.Application;
+using WhatFits.Catalog.Infrastructure;
+using WhatFits.Catalog.Infrastructure.Persistence;
 using WhatFits.Tasks.Application;
 using WhatFits.Tasks.Infrastructure;
 using WhatFits.Tasks.Infrastructure.Jobs;
@@ -42,6 +48,8 @@ builder.Services.AddCors(options =>
 // To add a new module: builder.Services.AddHabitsApplication(); etc.
 builder.Services.AddTasksApplication();
 builder.Services.AddTasksInfrastructure(builder.Configuration);
+builder.Services.AddCatalogApplication();
+builder.Services.AddCatalogInfrastructure(builder.Configuration);
 
 // ── Hangfire ──────────────────────────────────────────────────────────────────
 // Uses the same PostgreSQL DB as the Tasks module (dedicated "hangfire" schema).
@@ -62,11 +70,32 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
-// ── DB: create schema on startup if it doesn't exist ──────────────────────────
+// ── DB: create each module's schema/tables on startup if missing ──────────────
+// Each module owns an isolated PostgreSQL schema on the same database. EnsureCreated()
+// can't be used per-context here: it checks for tables database-wide, so only the first
+// context would ever create its tables. Instead we create a context's tables only when
+// its own schema is still empty.
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<TasksDbContext>();
-    db.Database.EnsureCreated();
+    EnsureModuleSchema(scope.ServiceProvider.GetRequiredService<TasksDbContext>(), "tasks");
+    EnsureModuleSchema(scope.ServiceProvider.GetRequiredService<CatalogDbContext>(), "catalog");
+}
+
+static void EnsureModuleSchema(DbContext db, string schema)
+{
+    var creator = (RelationalDatabaseCreator)db.GetService<IDatabaseCreator>();
+    if (!creator.Exists())
+        creator.Create();
+
+    var hasTables = db.Database
+        .SqlQueryRaw<int>(
+            "SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = {0}",
+            schema)
+        .AsEnumerable()
+        .First() > 0;
+
+    if (!hasTables)
+        creator.CreateTables();
 }
 
 // ── Middleware ────────────────────────────────────────────────────────────────
@@ -103,6 +132,11 @@ app.UseAuthorization();
 app.MapGet("/", () => new { status = "ok", message = "WhatFits API is running" });
 app.MapTasksEndpoints();
 app.MapRecurringTaskTemplatesEndpoints();
+app.MapIngredientsEndpoints();
+app.MapProductsEndpoints();
+app.MapStoresEndpoints();
+app.MapRecipesEndpoints();
+app.MapReceiptsEndpoints();
 // To add a new module: app.MapHabitsEndpoints(); etc.
 
 app.Run();

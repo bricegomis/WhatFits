@@ -19,6 +19,7 @@ services:
 
       # PostgreSQL / Neon
       ConnectionStrings__Tasks: ${DB_CONNECTION_STRING}
+      ConnectionStrings__Catalog: ${DB_CONNECTION_STRING}
 
       # CORS — must match the public frontend URL
       Cors__AllowedOrigin: ${FRONTEND_URL}
