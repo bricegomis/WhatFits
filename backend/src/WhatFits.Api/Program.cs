@@ -3,8 +3,6 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using Scalar.AspNetCore;
 using WhatFits.Api.Modules.Catalog;
 using WhatFits.Api.Modules.Tasks;
@@ -70,32 +68,14 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
-// ── DB: create each module's schema/tables on startup if missing ──────────────
-// Each module owns an isolated PostgreSQL schema on the same database. EnsureCreated()
-// can't be used per-context here: it checks for tables database-wide, so only the first
-// context would ever create its tables. Instead we create a context's tables only when
-// its own schema is still empty.
+// ── DB: create schema on startup if it doesn't exist ──────────────────────────
 using (var scope = app.Services.CreateScope())
 {
-    EnsureModuleSchema(scope.ServiceProvider.GetRequiredService<TasksDbContext>(), "tasks");
-    EnsureModuleSchema(scope.ServiceProvider.GetRequiredService<CatalogDbContext>(), "catalog");
-}
+    var tasksDb = scope.ServiceProvider.GetRequiredService<TasksDbContext>();
+    tasksDb.Database.EnsureCreated();
 
-static void EnsureModuleSchema(DbContext db, string schema)
-{
-    var creator = (RelationalDatabaseCreator)db.GetService<IDatabaseCreator>();
-    if (!creator.Exists())
-        creator.Create();
-
-    var hasTables = db.Database
-        .SqlQueryRaw<int>(
-            "SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = {0}",
-            schema)
-        .AsEnumerable()
-        .First() > 0;
-
-    if (!hasTables)
-        creator.CreateTables();
+    var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    catalogDb.Database.EnsureCreated();
 }
 
 // ── Middleware ────────────────────────────────────────────────────────────────

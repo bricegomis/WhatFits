@@ -2,11 +2,12 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { authGuard } from '@auth0/auth0-vue'
 import DashboardView from '../views/DashboardView.vue'
 import UsersView from '../views/UsersView.vue'
-import TasksView from '../views/TasksView.vue'
-import CalendarView from '../views/CalendarView.vue'
+import IngredientsView from '../views/IngredientsView.vue'
+import ProductsView from '../views/ProductsView.vue'
+import StoresView from '../views/StoresView.vue'
+import RecipesView from '../views/RecipesView.vue'
+import ReceiptsView from '../views/ReceiptsView.vue'
 import LoginView from '../views/LoginView.vue'
-import RecurringView from '../views/RecurringView.vue'
-import HistoryView from '../views/HistoryView.vue'
 
 const routes = [
   { path: '/login', name: 'Login', component: LoginView },
@@ -15,35 +16,42 @@ const routes = [
     name: 'Dashboard',
     component: DashboardView,
     beforeEnter: authGuard,
-    meta: { title: 'Tableau de bord', subtitle: "Vue d'ensemble de l'activité et des performances." }
+    meta: { title: 'Tableau de bord', subtitle: "Vue d'ensemble du catalogue et des dépenses." }
   },
   {
-    path: '/tasks',
-    name: 'Tasks',
-    component: TasksView,
+    path: '/ingredients',
+    name: 'Ingredients',
+    component: IngredientsView,
     beforeEnter: authGuard,
-    meta: { title: 'Liste des tâches', subtitle: 'Suivre, planifier et terminer les tâches.' }
+    meta: { title: 'Ingrédients', subtitle: 'Gérer les ingrédients et leurs valeurs nutritionnelles.' }
   },
   {
-    path: '/calendar',
-    name: 'Calendar',
-    component: CalendarView,
+    path: '/products',
+    name: 'Products',
+    component: ProductsView,
     beforeEnter: authGuard,
-    meta: { title: 'Calendrier', subtitle: 'Glissez les tâches à gauche sur le calendrier pour les planifier.' }
+    meta: { title: 'Produits', subtitle: 'Produits achetables liés à un ingrédient et leur prix.' }
   },
   {
-    path: '/recurring',
-    name: 'Recurring',
-    component: RecurringView,
+    path: '/stores',
+    name: 'Stores',
+    component: StoresView,
     beforeEnter: authGuard,
-    meta: { title: 'Récurrences', subtitle: 'Gérer les tâches répétitives et leur fréquence.' }
+    meta: { title: 'Magasins', subtitle: 'Lieux où vous faites vos courses.' }
   },
   {
-    path: '/history',
-    name: 'History',
-    component: HistoryView,
+    path: '/recipes',
+    name: 'Recipes',
+    component: RecipesView,
     beforeEnter: authGuard,
-    meta: { title: 'Historique', subtitle: 'Tâches terminées et non faites.' }
+    meta: { title: 'Recettes', subtitle: 'Composer des recettes à partir de vos ingrédients.' }
+  },
+  {
+    path: '/receipts',
+    name: 'Receipts',
+    component: ReceiptsView,
+    beforeEnter: authGuard,
+    meta: { title: 'Tickets de caisse', subtitle: 'Suivre les prix des produits par magasin.' }
   },
   {
     path: '/users',

@@ -1,73 +1,60 @@
 <template>
   <AdminLayout>
-    <v-row class="mb-4">
-      <!-- Tâches restantes aujourd'hui -->
-      <v-col cols="12" sm="6" md="4">
-        <v-card elevation="2" class="pa-6" :to="'/tasks'" style="cursor:pointer;">
+    <v-row class="mb-2">
+      <v-col v-for="card in cards" :key="card.to" cols="12" sm="6" md="4">
+        <v-card elevation="2" class="pa-6" :to="card.to" style="cursor:pointer;">
           <div class="d-flex align-center">
-            <v-avatar color="primary" size="56" class="me-4">
-              <v-icon color="white" size="28">mdi-calendar-today</v-icon>
+            <v-avatar :color="card.color" size="56" class="me-4">
+              <v-icon color="white" size="28">{{ card.icon }}</v-icon>
             </v-avatar>
             <div>
-              <div class="text-h4 font-weight-bold">{{ todayPending }}</div>
-              <div class="text-body-2 text-medium-emphasis">Tâches restantes aujourd'hui</div>
+              <div class="text-h4 font-weight-bold">{{ card.value }}</div>
+              <div class="text-body-2 text-medium-emphasis">{{ card.label }}</div>
             </div>
           </div>
-          <v-progress-linear
-            v-if="todayTotal > 0"
-            :model-value="todayProgress"
-            color="primary"
-            rounded
-            class="mt-4"
-            height="6"
-          />
-          <div v-if="todayTotal > 0" class="text-caption text-medium-emphasis mt-1">
-            {{ todayDone }} / {{ todayTotal }} terminées
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <v-row>
+      <!-- Dépenses -->
+      <v-col cols="12" md="4">
+        <v-card elevation="2" class="pa-6" height="100%">
+          <div class="d-flex align-center mb-2">
+            <v-avatar color="green" size="48" class="me-3">
+              <v-icon color="white">mdi-cash-multiple</v-icon>
+            </v-avatar>
+            <div>
+              <div class="text-h5 font-weight-bold">{{ totalSpend.toFixed(2) }} €</div>
+              <div class="text-body-2 text-medium-emphasis">Dépenses totales</div>
+            </div>
+          </div>
+          <div class="text-caption text-medium-emphasis">
+            {{ receipts.length }} ticket(s) enregistré(s)
           </div>
         </v-card>
       </v-col>
 
-      <!-- Tâches restantes cette semaine -->
-      <v-col cols="12" sm="6" md="4">
-        <v-card elevation="2" class="pa-6" :to="'/tasks'" style="cursor:pointer;">
-          <div class="d-flex align-center">
-            <v-avatar color="deep-purple" size="56" class="me-4">
-              <v-icon color="white" size="28">mdi-calendar-week</v-icon>
-            </v-avatar>
-            <div>
-              <div class="text-h4 font-weight-bold">{{ weekPending }}</div>
-              <div class="text-body-2 text-medium-emphasis">Tâches restantes cette semaine</div>
-            </div>
-          </div>
-          <v-progress-linear
-            v-if="weekTotal > 0"
-            :model-value="weekProgress"
-            color="deep-purple"
-            rounded
-            class="mt-4"
-            height="6"
-          />
-          <div v-if="weekTotal > 0" class="text-caption text-medium-emphasis mt-1">
-            {{ weekDone }} / {{ weekTotal }} terminées
-          </div>
-        </v-card>
-      </v-col>
-
-      <!-- Toutes les tâches en attente -->
-      <v-col cols="12" sm="6" md="4">
-        <v-card elevation="2" class="pa-6" :to="'/tasks'" style="cursor:pointer;">
-          <div class="d-flex align-center">
-            <v-avatar color="orange" size="56" class="me-4">
-              <v-icon color="white" size="28">mdi-checkbox-marked-circle-outline</v-icon>
-            </v-avatar>
-            <div>
-              <div class="text-h4 font-weight-bold">{{ totalPending }}</div>
-              <div class="text-body-2 text-medium-emphasis">Tâches en attente au total</div>
-            </div>
-          </div>
-          <div class="text-caption text-medium-emphasis mt-4">
-            {{ totalMinutes }} min de travail planifiées
-          </div>
+      <!-- Derniers tickets -->
+      <v-col cols="12" md="8">
+        <v-card elevation="2" height="100%">
+          <v-card-title class="text-subtitle-1">Derniers tickets</v-card-title>
+          <v-divider />
+          <v-list v-if="recentReceipts.length > 0" lines="two">
+            <v-list-item v-for="r in recentReceipts" :key="r.id" :to="'/receipts'">
+              <template #prepend>
+                <v-avatar color="primary" variant="tonal"><v-icon>mdi-receipt-text-outline</v-icon></v-avatar>
+              </template>
+              <v-list-item-title>{{ storeName(r.storeId) }}</v-list-item-title>
+              <v-list-item-subtitle>{{ formatDate(r.purchasedAt) }} · {{ r.lines.length }} ligne(s)</v-list-item-subtitle>
+              <template #append>
+                <span class="font-weight-medium">{{ r.total.toFixed(2) }} €</span>
+              </template>
+            </v-list-item>
+          </v-list>
+          <v-card-text v-else class="text-body-2 text-medium-emphasis">
+            Aucun ticket pour le moment.
+          </v-card-text>
         </v-card>
       </v-col>
     </v-row>
@@ -78,66 +65,50 @@
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import AdminLayout from '../layouts/AdminLayout.vue'
-import { useTasksStore } from '../stores/tasks'
+import { useIngredientsStore } from '../stores/ingredients'
+import { useProductsStore } from '../stores/products'
+import { useStoresStore } from '../stores/stores'
+import { useRecipesStore } from '../stores/recipes'
+import { useReceiptsStore } from '../stores/receipts'
 
-const tasksStore = useTasksStore()
-const { tasks } = storeToRefs(tasksStore)
+const ingredientsStore = useIngredientsStore()
+const productsStore = useProductsStore()
+const storesStore = useStoresStore()
+const recipesStore = useRecipesStore()
+const receiptsStore = useReceiptsStore()
+
+const { ingredients } = storeToRefs(ingredientsStore)
+const { products } = storeToRefs(productsStore)
+const { stores } = storeToRefs(storesStore)
+const { recipes } = storeToRefs(recipesStore)
+const { receipts } = storeToRefs(receiptsStore)
+
+const cards = computed(() => [
+  { to: '/ingredients', icon: 'mdi-food-apple-outline', color: 'primary', value: ingredients.value.length, label: 'Ingrédients' },
+  { to: '/products', icon: 'mdi-basket-outline', color: 'deep-purple', value: products.value.length, label: 'Produits' },
+  { to: '/stores', icon: 'mdi-storefront-outline', color: 'orange', value: stores.value.length, label: 'Magasins' },
+  { to: '/recipes', icon: 'mdi-chef-hat', color: 'teal', value: recipes.value.length, label: 'Recettes' },
+  { to: '/receipts', icon: 'mdi-receipt-text-outline', color: 'blue', value: receipts.value.length, label: 'Tickets' },
+])
+
+const totalSpend = computed(() => receipts.value.reduce((sum, r) => sum + r.total, 0))
+const recentReceipts = computed(() =>
+  [...receipts.value]
+    .sort((a, b) => new Date(b.purchasedAt).getTime() - new Date(a.purchasedAt).getTime())
+    .slice(0, 5),
+)
+
+const storeName = (id: string) => storesStore.byId(id)?.name ?? '—'
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+}
 
 onMounted(() => {
-  if (tasks.value.length === 0) tasksStore.fetchTasks()
+  ingredientsStore.fetch()
+  productsStore.fetch()
+  storesStore.fetch()
+  recipesStore.fetch()
+  receiptsStore.fetch()
 })
-
-// --- helpers ---
-function startOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
-}
-function startOfWeek(d: Date) {
-  // Lundi 00:00
-  const day = d.getDay() === 0 ? 6 : d.getDay() - 1
-  const mon = new Date(d)
-  mon.setDate(d.getDate() - day)
-  return startOfDay(mon)
-}
-function endOfWeek(d: Date) {
-  const sun = new Date(startOfWeek(d))
-  sun.setDate(sun.getDate() + 7)
-  return sun
-}
-
-// --- stats aujourd'hui ---
-const todayStart = startOfDay(new Date())
-const todayEnd = new Date(todayStart.getTime() + 86400000)
-
-const todayTasks = computed(() =>
-  tasks.value.filter(t => {
-    if (!t.startAt) return false
-    const d = new Date(t.startAt)
-    return d >= todayStart && d < todayEnd
-  })
-)
-const todayPending  = computed(() => todayTasks.value.filter(t => !t.finishAt && !t.cancelledAt).length)
-const todayDone     = computed(() => todayTasks.value.filter(t => Boolean(t.finishAt)).length)
-const todayTotal    = computed(() => todayTasks.value.length)
-const todayProgress = computed(() => todayTotal.value ? (todayDone.value / todayTotal.value) * 100 : 0)
-
-// --- stats semaine ---
-const weekStart = startOfWeek(new Date())
-const weekEnd   = endOfWeek(new Date())
-
-const weekTasks = computed(() =>
-  tasks.value.filter(t => {
-    if (!t.startAt) return false
-    const d = new Date(t.startAt)
-    return d >= weekStart && d < weekEnd
-  })
-)
-const weekPending  = computed(() => weekTasks.value.filter(t => !t.finishAt && !t.cancelledAt).length)
-const weekDone     = computed(() => weekTasks.value.filter(t => Boolean(t.finishAt)).length)
-const weekTotal    = computed(() => weekTasks.value.length)
-const weekProgress = computed(() => weekTotal.value ? (weekDone.value / weekTotal.value) * 100 : 0)
-
-// --- toutes tâches en attente ---
-const allPending   = computed(() => tasks.value.filter(t => !t.finishAt && !t.cancelledAt))
-const totalPending = computed(() => allPending.value.length)
-const totalMinutes = computed(() => allPending.value.reduce((s, t) => s + (t.duration ?? 0), 0))
 </script>

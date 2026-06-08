@@ -128,10 +128,11 @@ const handleLogout = () =>
   logout({ logoutParams: { returnTo: window.location.origin } });
 const menuItems = [
   { title: 'Tableau de bord', icon: 'mdi-view-dashboard', path: '/' },
-  { title: 'Tâches', icon: 'mdi-check-circle-outline', path: '/tasks' },
-  { title: 'Calendrier', icon: 'mdi-calendar', path: '/calendar' },
-  { title: 'Récurrences', icon: 'mdi-repeat', path: '/recurring' },
-  { title: 'Historique', icon: 'mdi-history', path: '/history' },
+  { title: 'Ingrédients', icon: 'mdi-food-apple-outline', path: '/ingredients' },
+  { title: 'Produits', icon: 'mdi-basket-outline', path: '/products' },
+  { title: 'Magasins', icon: 'mdi-storefront-outline', path: '/stores' },
+  { title: 'Recettes', icon: 'mdi-chef-hat', path: '/recipes' },
+  { title: 'Tickets', icon: 'mdi-receipt-text-outline', path: '/receipts' },
 ]
 
 const route = useRoute()
